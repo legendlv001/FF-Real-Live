@@ -215,12 +215,12 @@
       display: none; flex-direction: column; padding: 20px; pointer-events: auto;
     }
     .spec-card { background: #1e293b; padding: 10px; margin: 5px 0; border-radius: 6px; display: flex; justify-content: space-between; }
-    #damage-flash { position: fixed; inset: 0; background: rgba(255,0,0,0.55); z-index: 15; opacity: 0; pointer-events: none; transition: 0.2s; }
+    #damage-flash { position: fixed; inset: 0; background: rgba(255,0,0,0.65); z-index: 15; opacity: 0; pointer-events: none; transition: 0.2s; }
     #feed { position: absolute; top: 86px; left: 12px; font-size: 12px; color: #38bdf8; text-shadow: 1px 1px 2px #000; }
     #status-toast { font-size: 12px; color: #f59e0b; margin-top: 8px; min-height: 18px; }
   </style>
 </head>
-<body>
+<body ontouchstart="unlockAudio()" onclick="unlockAudio()">
 
   <!-- 1. DASHBOARD AWAL -->
   <div id="screen-dashboard" class="screen active">
@@ -358,9 +358,21 @@
     let isRecharging = false;
     let rechargeTimer = null;
 
+    // AudioContext Global agar bisa di-unlock sejak sentuhan pertama
+    let sharedAudioCtx = null;
+
     const video = document.getElementById('camera');
     const canvas = document.getElementById('analyzer');
     const ctx = canvas.getContext('2d');
+
+    function unlockAudio() {
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume();
+      }
+    }
 
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -387,6 +399,7 @@
 
     // 1. HOST MEMBUAT ROOM
     function createRoom() {
+      unlockAudio();
       const btn = document.getElementById('btnCreate');
       const toast = document.getElementById('status-toast');
       btn.disabled = true;
@@ -485,7 +498,6 @@
     function processHitOnHost(shooterId, targetTeam) {
       if (roomState.status !== 'PLAYING') return;
       const shooter = roomState.players[shooterId];
-      // Pemain yang HP-nya 0 tidak bisa menembak lagi
       if (!shooter || shooter.role !== 'PLAYER' || shooter.hp <= 0) return;
 
       const enemies = Object.values(roomState.players).filter(
@@ -497,7 +509,6 @@
         victim.hp = Math.max(0, victim.hp - 25);
         shooter.score += 100;
 
-        // Cek apakah seluruh anggota tim lawan sudah 0 HP
         checkWinConditionOnHost();
 
         const hitPayload = {
@@ -516,7 +527,6 @@
       }
     }
 
-    // Pengecekan Kondisi Menang (Saat salah satu tim seluruhnya 0 HP)
     function checkWinConditionOnHost() {
       if (!roomState || roomState.status !== 'PLAYING') return;
       const redAlive = Object.values(roomState.players).filter(p => p.role === 'PLAYER' && p.team === 'RED' && p.hp > 0).length;
@@ -535,6 +545,7 @@
 
     // 2. PEMAIN JOIN ROOM
     function openJoinScreen() {
+      unlockAudio();
       document.getElementById('join-status').innerText = '';
       showScreen('screen-join');
     }
@@ -546,6 +557,7 @@
     }
 
     function joinByCode(scannedCode) {
+      unlockAudio();
       const code = (scannedCode || document.getElementById('roomCodeInput').value).toUpperCase().trim();
       if (!code || code.length < 5) return alert('Masukkan 5 digit kode room!');
       if (qrScanner) { qrScanner.stop().catch(() => {}); }
@@ -614,7 +626,6 @@
       }
     }
 
-    // Sinkronisasi Layar (Lobby / Playing / Ended)
     function syncUIWithState() {
       if (!roomState) return;
       if (roomState.status === 'LOBBY') {
@@ -684,6 +695,7 @@
     }
 
     function requestSwitchSlot(target) {
+      unlockAudio();
       if (isHost) {
         const me = roomState.players[myId];
         if (target === 'SPECTATOR') {
@@ -701,6 +713,7 @@
     }
 
     function startMatch() {
+      unlockAudio();
       if (!isHost) return;
       roomState.status = 'PLAYING';
       roomState.winner = null;
@@ -757,7 +770,6 @@
         const pistolImg = document.getElementById('pistol-trigger');
         const deadOverlay = document.getElementById('dead-overlay');
 
-        // Kunci pemain jika HP mencapai 0
         if (me.hp <= 0) {
           pistolImg.classList.add('disabled');
           if (roomState.status === 'PLAYING') {
@@ -819,16 +831,49 @@
       }
     }
 
+    // ================= EFEK SUARA & GETAR SAAT KENA TEMBAK =================
+    function playHitSound(isEliminated) {
+      unlockAudio();
+      if (!sharedAudioCtx) return;
+
+      const now = sharedAudioCtx.currentTime;
+      const osc = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+
+      // Suara alarm peringatan / dentuman shield pecah saat kena tembak
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.linearRampToValueAtTime(140, now + 0.15);
+      osc.frequency.setValueAtTime(280, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(isEliminated ? 55 : 90, now + (isEliminated ? 0.65 : 0.38));
+
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + (isEliminated ? 0.65 : 0.38));
+
+      osc.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + (isEliminated ? 0.65 : 0.38));
+    }
+
     function handleHitEvent(data) {
       const elimTag = data.victimHp <= 0 ? ' (TERELIMINASI!)' : '';
       addFeed(`⚡ ${data.shooterName} menembak ${data.victimName}${elimTag}`);
       updateGameStats();
 
+      // Jika KITA yang tertembak: bunyikan suara hit + getar + layar merah
       if (data.victimId === myId) {
+        const isEliminated = data.victimHp <= 0;
+        playHitSound(isEliminated);
+
         const flash = document.getElementById('damage-flash');
         flash.style.opacity = 1;
-        setTimeout(() => flash.style.opacity = 0, 250);
-        if (navigator.vibrate) navigator.vibrate(250);
+        setTimeout(() => flash.style.opacity = 0, 300);
+
+        if (navigator.vibrate) {
+          // Getar panjang jika tereliminasi, atau getar ganda kuat saat kena tembak
+          navigator.vibrate(isEliminated ? [400, 100, 500] : [200, 70, 220]);
+        }
       }
 
       if (roomState.status === 'ENDED') {
@@ -899,11 +944,9 @@
       const core = document.getElementById('laser-core');
       const pistolRect = document.getElementById('pistol-trigger').getBoundingClientRect();
 
-      // Titik keluar sinar tepat di moncong ujung laras pistol (kiri atas gambar pistol)
       const startX = pistolRect.left + (pistolRect.width * 0.36);
       const startY = pistolRect.top + (pistolRect.height * 0.31);
 
-      // Titik sasaran tepat di tengah crosshair layar
       const targetX = window.innerWidth / 2;
       const targetY = window.innerHeight / 2;
 
@@ -922,28 +965,29 @@
     }
 
     function playLaserSound() {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      unlockAudio();
+      if (!sharedAudioCtx) return;
+
+      const now = sharedAudioCtx.currentTime;
+      const osc = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(950, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.14);
-      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.14);
+      osc.frequency.setValueAtTime(950, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.14);
+      gain.connect(sharedAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
     }
 
     function shoot(e) {
       if (e) e.preventDefault();
       const me = roomState?.players[myId];
-      // Cek status hidup, status game, dan ketersediaan energi
       if (!me || me.role !== 'PLAYER' || me.hp <= 0 || roomState.status !== 'PLAYING') return;
       if (isRecharging || energy <= 0) return;
 
-      // Kurangi energi 10% setiap tembakan
       energy = Math.max(0, energy - 10);
       updateEnergyUI();
       if (energy === 0) {
@@ -973,7 +1017,7 @@
       if (enemyTeam === 'BLUE' && b > 120 && b > r * 1.3 && b > g * 1.1) isHit = true;
 
       if (isHit) {
-        if (navigator.vibrate) navigator.vibrate(60);
+        if (navigator.vibrate) navigator.vibrate(50);
         if (isHost) {
           processHitOnHost(myId, enemyTeam);
         } else if (hostConn && hostConn.open) {
