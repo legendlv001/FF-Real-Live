@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>POINT LASER AR - AI Tactical WebAR</title>
-  <!-- Library PeerJS, QR Code, dan TensorFlow.js COCO-SSD (AI Deteksi Manusia) -->
+  <title>POINT LASER AR - GPS & AI Tactical WebAR</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -122,7 +121,7 @@
       letter-spacing: 2px; cursor: pointer;
     }
 
-    /* 4. ARENA AR GAMEPLAY, AI TARGETING & ASET PISTOL */
+    /* 4. ARENA AR GAMEPLAY */
     #screen-game { background: #000; }
     #camera { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 1; }
     #aiOverlayCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; }
@@ -135,10 +134,10 @@
       background: #10b981; margin-right: 4px; box-shadow: 0 0 6px #10b981;
     }
 
-    /* Bar Energi Senjata */
+    /* Bar Energi & Status GPS */
     .energy-container {
       position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
-      width: 220px; text-align: center;
+      width: 240px; text-align: center;
     }
     .energy-label {
       font-size: 11px; font-weight: 900; letter-spacing: 1px;
@@ -153,25 +152,31 @@
       background: linear-gradient(90deg, #0284c7, #00f3ff);
       transition: width 0.15s ease-out, background 0.2s;
     }
+    #gpsHudInfo {
+      font-size: 10px; color: #cbd5e1; margin-top: 3px; text-shadow: 0 0 5px #000;
+    }
 
-    /* Crosshair & Target Lock State */
+    /* Crosshair & Target Lock */
     #crosshair {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 76px; height: 76px; border: 2px solid #00f3ff; border-radius: 50%;
       box-shadow: 0 0 12px rgba(0, 243, 255, 0.5);
       transition: border-color 0.1s, transform 0.1s;
     }
-    #crosshair.locked {
+    #crosshair.locked-enemy {
       border-color: #ef4444;
-      box-shadow: 0 0 20px rgba(239, 68, 68, 0.9);
+      box-shadow: 0 0 22px rgba(239, 68, 68, 0.95);
       transform: translate(-50%, -50%) scale(1.12);
+    }
+    #crosshair.locked-ally {
+      border-color: #10b981;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.9);
     }
     #crosshair::after {
       content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 6px; height: 6px; background: #ff0055; border-radius: 50%;
     }
 
-    /* Hit Marker X Merah saat Tembakan Masuk */
     #hit-marker {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       font-size: 46px; font-weight: 900; color: #ff0044;
@@ -179,13 +184,11 @@
       transition: opacity 0.08s;
     }
 
-    /* SVG Sinar Laser Presisi */
     #laser-svg {
       position: fixed; inset: 0; width: 100vw; height: 100vh;
       pointer-events: none; z-index: 9; opacity: 0; transition: opacity 0.06s;
     }
 
-    /* Tombol Pistol Interaktif */
     #pistol-trigger {
       position: absolute; bottom: -8px; right: 4%;
       width: 230px; max-width: 54vw;
@@ -208,7 +211,6 @@
       pointer-events: none;
     }
 
-    /* Overlay Eliminasi (0 HP) */
     #dead-overlay {
       position: fixed; inset: 0; z-index: 16;
       background: rgba(127, 29, 29, 0.78);
@@ -218,7 +220,6 @@
     #dead-overlay h1 { font-size: 30px; color: #fff; letter-spacing: 2px; text-shadow: 0 0 15px #000; }
     #dead-overlay p { font-size: 14px; color: #fecaca; margin-top: 8px; }
 
-    /* Overlay Kemenangan (WIN SCREEN) */
     #win-overlay {
       position: fixed; inset: 0; z-index: 25;
       background: rgba(9, 12, 18, 0.94);
@@ -245,16 +246,16 @@
     }
     .spec-card { background: #1e293b; padding: 10px; margin: 5px 0; border-radius: 6px; display: flex; justify-content: space-between; }
     #damage-flash { position: fixed; inset: 0; background: rgba(255,0,0,0.65); z-index: 15; opacity: 0; pointer-events: none; transition: 0.2s; }
-    #feed { position: absolute; top: 86px; left: 12px; font-size: 12px; color: #38bdf8; text-shadow: 1px 1px 2px #000; }
+    #feed { position: absolute; top: 96px; left: 12px; font-size: 12px; color: #38bdf8; text-shadow: 1px 1px 2px #000; }
     #status-toast { font-size: 12px; color: #f59e0b; margin-top: 8px; min-height: 18px; }
   </style>
 </head>
-<body ontouchstart="unlockAudio()" onclick="unlockAudio()">
+<body ontouchstart="initSensorsAndAudio()" onclick="initSensorsAndAudio()">
 
   <!-- 1. DASHBOARD AWAL -->
   <div id="screen-dashboard" class="screen active">
     <div class="logo-title">POINT LASER AR</div>
-    <div class="logo-sub">AI BODY-TRACKING LASER TAG</div>
+    <div class="logo-sub">AI BODY + GPS LOCATION LOCK</div>
     <div class="card-box">
       <input type="text" id="nicknameInput" placeholder="Masukkan Nickname..." maxlength="12" />
       <button class="btn btn-create" id="btnCreate" onclick="createRoom()">+ BUAT ROOM (HOST)</button>
@@ -316,9 +317,7 @@
   <!-- 4. ARENA AR GAMEPLAY -->
   <div id="screen-game" class="screen">
     <video id="camera" autoplay playsinline></video>
-    <!-- Kanvas Overlay Kotak Target AI -->
     <canvas id="aiOverlayCanvas"></canvas>
-    <canvas id="analyzer" width="64" height="64" style="display:none;"></canvas>
     <div id="damage-flash"></div>
 
     <svg id="laser-svg">
@@ -333,12 +332,12 @@
         <div class="stat-pill">SCORE: <span id="scoreVal">0</span></div>
       </div>
 
-      <!-- Indikator Energi Senjata -->
       <div class="energy-container">
         <div class="energy-label" id="energyText">ENERGI: 100%</div>
         <div class="energy-bar-bg">
           <div id="energyFill"></div>
         </div>
+        <div id="gpsHudInfo">📍 GPS: Mencari lokasi... | Kompas: --°</div>
       </div>
 
       <div id="feed"></div>
@@ -346,7 +345,7 @@
       <div id="hit-marker">✕</div>
 
       <img id="pistol-trigger" src="pistol.png" alt="Pistol Laser" ontouchstart="shoot(event)" onclick="shoot(event)" />
-      <div class="tap-hint" id="tapHint">ARAHKAN KE MUSUH & TAP PISTOL</div>
+      <div class="tap-hint" id="tapHint">BIDIK LAWAN & TAP PISTOL</div>
     </div>
 
     <div id="dead-overlay">
@@ -364,7 +363,7 @@
 
     <div id="spectator-overlay">
       <h2 style="color:#f59e0b; margin-bottom:10px;">👁️ MODE SPECTATOR (LIVE)</h2>
-      <p style="font-size:12px; color:#94a3b8; margin-bottom:15px;">Memantau status HP dan skor seluruh pemain di arena:</p>
+      <p style="font-size:12px; color:#94a3b8; margin-bottom:15px;">Memantau lokasi, status HP, dan skor pemain:</p>
       <div id="specScoreboard"></div>
       <div id="specFeed" style="margin-top:15px; font-size:13px; color:#38bdf8;"></div>
     </div>
@@ -381,43 +380,187 @@
     let qrScanner = null;
     let qrGenerated = false;
 
-    // Variabel Sistem Energi
+    // Variabel Energi
     let energy = 100;
     let isRecharging = false;
     let rechargeTimer = null;
 
-    // Variabel AI Deteksi Tubuh Manusia (COCO-SSD)
+    // Variabel AI & Target Lock Berbasis Lokasi
     let cocoModel = null;
-    let isTargetLockedByAI = false;
+    let lockedEnemyPlayer = null; // Menyimpan objek pemain lawan spesifik yang terkunci bidikan
+    let lockedAllyPlayer = null;  // Menyimpan objek teman satu tim jika terbidik
     let aiLoopActive = false;
+
+    // Variabel Lokasi GPS & Kompas HP
+    let myCoords = null; // { lat, lng, acc }
+    let myHeading = null; // 0 - 360 derajat
+    let sensorsInitialized = false;
 
     let sharedAudioCtx = null;
     const video = document.getElementById('camera');
     const aiCanvas = document.getElementById('aiOverlayCanvas');
     const aiCtx = aiCanvas.getContext('2d');
-    const canvas = document.getElementById('analyzer');
-    const ctx = canvas.getContext('2d');
 
-    // Muat Model AI TensorFlow COCO-SSD di latar belakang saat halaman dibuka
+    // Muat Model AI TensorFlow COCO-SSD
     window.addEventListener('load', async () => {
       const badge = document.getElementById('aiModelStatus');
       try {
         cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
-        badge.innerText = '✅ AI Deteksi Tubuh Siap';
+        badge.innerText = '✅ AI Tubuh + GPS Siap (Bebas Warna Baju)';
         badge.style.borderColor = '#10b981';
         badge.style.color = '#10b981';
       } catch (err) {
-        badge.innerText = '⚡ Mode Sensor Warna Aktif';
+        badge.innerText = '📍 Mode GPS & Kompas Aktif';
       }
     });
 
-    function unlockAudio() {
+    // Aktifkan Audio, GPS, dan Kompas saat layar disentuh
+    function initSensorsAndAudio() {
       if (!sharedAudioCtx) {
         sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
       if (sharedAudioCtx.state === 'suspended') {
         sharedAudioCtx.resume();
       }
+
+      if (!sensorsInitialized) {
+        sensorsInitialized = true;
+        startLocationAndCompassTracking();
+      }
+    }
+
+    function startLocationAndCompassTracking() {
+      // 1. Pelacakan GPS Real-Time
+      if ('geolocation' in navigator) {
+        navigator.geolocation.watchPosition(
+          (pos) => {
+            myCoords = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              acc: Math.round(pos.coords.accuracy)
+            };
+            updateGpsHudLabel();
+            sendMyTelemetry();
+          },
+          (err) => {
+            document.getElementById('gpsHudInfo').innerText = '📍 GPS Nonaktif (Mode AI Dekat Aktif)';
+          },
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
+        );
+      }
+
+      // 2. Pelacakan Arah Kompas HP (DeviceOrientation)
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(state => {
+          if (state === 'granted') window.addEventListener('deviceorientation', handleOrientation, true);
+        }).catch(() => {});
+      } else {
+        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+        window.addEventListener('deviceorientation', handleOrientation, true);
+      }
+    }
+
+    function handleOrientation(event) {
+      let heading = null;
+      if (event.webkitCompassHeading !== undefined) {
+        heading = event.webkitCompassHeading; // iOS
+      } else if (event.alpha !== null) {
+        heading = (360 - event.alpha) % 360; // Android
+      }
+      if (heading !== null && !isNaN(heading)) {
+        myHeading = Math.round(heading);
+        updateGpsHudLabel();
+      }
+    }
+
+    function updateGpsHudLabel() {
+      const el = document.getElementById('gpsHudInfo');
+      if (!el) return;
+      const gpsStr = myCoords ? `📍 GPS ±${myCoords.acc}m` : '📍 GPS Mencari...';
+      const compStr = myHeading !== null ? `🧭 ${myHeading}°` : '🧭 --°';
+      el.innerText = `${gpsStr} | ${compStr}`;
+    }
+
+    // Kirim koordinat lokasi & arah hadap HP ke Host agar semua pemain sinkron
+    function sendMyTelemetry() {
+      if (!roomState || !myId) return;
+      if (isHost && roomState.players[myId]) {
+        roomState.players[myId].coords = myCoords;
+        roomState.players[myId].heading = myHeading;
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: 'TELEMETRY', coords: myCoords, heading: myHeading });
+      }
+    }
+
+    // Rumus Geodesi: Menghitung jarak (meter) & arah sudut (bearing 0-360°) antar 2 koordinat GPS
+    function calculateGeoRelation(lat1, lon1, lat2, lon2) {
+      const R = 6371000; // Radius bumi dalam meter
+      const toRad = deg => deg * Math.PI / 180;
+      const toDeg = rad => rad * 180 / Math.PI;
+
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const distance = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      const bearing = (toDeg(Math.atan2(y, x)) + 360) % 360;
+
+      return { distance: Math.round(distance), bearing };
+    }
+
+    function angleDifference(a, b) {
+      let diff = Math.abs(a - b) % 360;
+      return diff > 180 ? 360 - diff : diff;
+    }
+
+    // Mencocokkan pemain mana yang berada tepat di arah bidikan HP kita berdasarkan GPS + Kompas
+    function findTargetedPlayerByLocation() {
+      if (!roomState || !myCoords || myHeading === null) return { enemy: null, ally: null, dist: null };
+      const me = roomState.players[myId];
+      if (!me) return { enemy: null, ally: null, dist: null };
+
+      let bestEnemy = null;
+      let bestEnemyScore = Infinity;
+      let bestEnemyDist = null;
+
+      let bestAlly = null;
+      let bestAllyAngle = Infinity;
+
+      Object.values(roomState.players).forEach(p => {
+        if (p.id === myId || p.role !== 'PLAYER' || p.hp <= 0 || !p.coords) return;
+
+        const { distance, bearing } = calculateGeoRelation(
+          myCoords.lat, myCoords.lng,
+          p.coords.lat, p.coords.lng
+        );
+
+        // Toleransi sudut bidikan (lebih lebar jika jarak sangat dekat karena akurasi GPS)
+        const angleDiff = angleDifference(myHeading, bearing);
+        const maxAngleTolerance = distance <= 8 ? 55 : 32;
+
+        if (distance <= 80 && angleDiff <= maxAngleTolerance) {
+          if (p.team !== me.team) {
+            const score = angleDiff + (distance * 0.4);
+            if (score < bestEnemyScore) {
+              bestEnemyScore = score;
+              bestEnemy = p;
+              bestEnemyDist = distance;
+            }
+          } else {
+            if (angleDiff < bestAllyAngle) {
+              bestAllyAngle = angleDiff;
+              bestAlly = p;
+            }
+          }
+        }
+      });
+
+      return { enemy: bestEnemy, ally: bestAlly, dist: bestEnemyDist };
     }
 
     function showScreen(id) {
@@ -436,16 +579,13 @@
           audio: false
         });
       } catch (e) {
-        return await navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: false
-        });
+        return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
     }
 
     // ================= 1. HOST MEMBUAT ROOM =================
     function createRoom() {
-      unlockAudio();
+      initSensorsAndAudio();
       const btn = document.getElementById('btnCreate');
       const toast = document.getElementById('status-toast');
       btn.disabled = true;
@@ -471,7 +611,9 @@
               role: 'PLAYER',
               team: 'RED',
               hp: 100,
-              score: 0
+              score: 0,
+              coords: myCoords,
+              heading: myHeading
             }
           }
         };
@@ -513,9 +655,19 @@
           role: 'PLAYER',
           team: redCount <= blueCount ? 'RED' : 'BLUE',
           hp: 100,
-          score: 0
+          score: 0,
+          coords: data.coords || null,
+          heading: data.heading || null
         };
         broadcastRoomState();
+      }
+
+      if (data.type === 'TELEMETRY') {
+        const p = roomState.players[conn.peer];
+        if (p) {
+          p.coords = data.coords;
+          p.heading = data.heading;
+        }
       }
 
       if (data.type === 'SWITCH_SLOT') {
@@ -529,9 +681,19 @@
       }
 
       if (data.type === 'HIT_DETECTED') {
-        processHitOnHost(conn.peer, data.targetTeam);
+        processHitOnHost(conn.peer, data.targetTeam, data.victimId);
       }
     }
+
+    // Sinkronisasi lokasi & state pemain secara berkala saat bermain
+    setInterval(() => {
+      if (isHost && roomState && roomState.status === 'PLAYING') {
+        const payload = { type: 'ROOM_UPDATE', room: roomState };
+        Object.values(clientConns).forEach(c => {
+          if (c.open) c.send(payload);
+        });
+      }
+    }, 1200);
 
     function broadcastRoomState() {
       syncUIWithState();
@@ -541,18 +703,30 @@
       });
     }
 
-    function processHitOnHost(shooterId, targetTeam) {
+    function processHitOnHost(shooterId, targetTeam, specificVictimId) {
       if (roomState.status !== 'PLAYING') return;
       const shooter = roomState.players[shooterId];
       if (!shooter || shooter.role !== 'PLAYER' || shooter.hp <= 0) return;
 
-      const enemies = Object.values(roomState.players).filter(
-        p => p.role === 'PLAYER' && p.team === targetTeam && p.hp > 0
-      );
+      let victim = null;
 
-      if (enemies.length > 0) {
-        // Pilih target lawan yang masih hidup
-        const victim = enemies[0];
+      // Prioritas 1: Tembak pemain spesifik yang terkunci oleh GPS + Kompas
+      if (specificVictimId && roomState.players[specificVictimId]) {
+        const candidate = roomState.players[specificVictimId];
+        if (candidate.role === 'PLAYER' && candidate.team === targetTeam && candidate.hp > 0) {
+          victim = candidate;
+        }
+      }
+
+      // Prioritas 2: Jika GPS belum mengunci jarak dekat, pilih lawan yang masih hidup
+      if (!victim) {
+        const enemies = Object.values(roomState.players).filter(
+          p => p.role === 'PLAYER' && p.team === targetTeam && p.hp > 0
+        );
+        if (enemies.length > 0) victim = enemies[0];
+      }
+
+      if (victim) {
         victim.hp = Math.max(0, victim.hp - 25);
         shooter.score += 100;
 
@@ -593,7 +767,7 @@
 
     // ================= 2. PEMAIN JOIN ROOM =================
     function openJoinScreen() {
-      unlockAudio();
+      initSensorsAndAudio();
       document.getElementById('join-status').innerText = '';
       showScreen('screen-join');
     }
@@ -605,7 +779,7 @@
     }
 
     function joinByCode(scannedCode) {
-      unlockAudio();
+      initSensorsAndAudio();
       const code = (scannedCode || document.getElementById('roomCodeInput').value).toUpperCase().trim();
       if (!code || code.length < 5) return alert('Masukkan 5 digit kode room!');
       if (qrScanner) { qrScanner.stop().catch(() => {}); }
@@ -620,7 +794,7 @@
         hostConn = peer.connect(PEER_PREFIX + code);
 
         hostConn.on('open', () => {
-          hostConn.send({ type: 'JOIN_REQ', name: getNickname() });
+          hostConn.send({ type: 'JOIN_REQ', name: getNickname(), coords: myCoords, heading: myHeading });
         });
 
         hostConn.on('data', (data) => {
@@ -737,7 +911,8 @@
         const div = document.createElement('div');
         if (p) {
           div.className = `pb-slot ${teamColor === 'RED' ? 'filled-red' : 'filled-blue'}`;
-          div.innerHTML = `<span>${p.name}</span> ${p.isHost ? '<span class="host-tag">HOST</span>' : ''}`;
+          const gpsDot = p.coords ? '📍' : '';
+          div.innerHTML = `<span>${gpsDot} ${p.name}</span> ${p.isHost ? '<span class="host-tag">HOST</span>' : ''}`;
         } else {
           div.className = 'pb-slot';
           div.innerText = `[Slot ${i + 1} Kosong]`;
@@ -747,7 +922,7 @@
     }
 
     function requestSwitchSlot(target) {
-      unlockAudio();
+      initSensorsAndAudio();
       if (isHost) {
         const me = roomState.players[myId];
         if (target === 'SPECTATOR') {
@@ -765,7 +940,7 @@
     }
 
     function startMatch() {
-      unlockAudio();
+      initSensorsAndAudio();
       if (!isHost) return;
       roomState.status = 'PLAYING';
       roomState.winner = null;
@@ -782,7 +957,7 @@
       broadcastRoomState();
     }
 
-    // ================= 4. ARENA AR GAMEPLAY & AI BODY TRACKING =================
+    // ================= 4. ARENA AR: AI BODY + GPS IDENTIFIER =================
     async function enterGameArena() {
       if (!document.getElementById('screen-game').classList.contains('active')) {
         showScreen('screen-game');
@@ -810,7 +985,6 @@
           }
         }
 
-        // Mulai Loop Deteksi Tubuh AI secara Real-Time
         if (!aiLoopActive) {
           aiLoopActive = true;
           runAIDetectionLoop();
@@ -819,9 +993,11 @@
       updateGameStats();
     }
 
-    // Loop AI mendeteksi siluet manusia & menggambar kotak target di layar
     async function runAIDetectionLoop() {
       if (!aiLoopActive || roomState?.status !== 'PLAYING') return;
+
+      const geoTarget = findTargetedPlayerByLocation();
+      let aiPersonAimed = false;
 
       if (cocoModel && video.readyState === 4) {
         aiCanvas.width = window.innerWidth;
@@ -832,7 +1008,6 @@
           const predictions = await cocoModel.detect(video);
           const people = predictions.filter(p => p.class === 'person' && p.score > 0.45);
 
-          // Hitung skala dari resolusi asli video ke layar penuh (object-fit: cover)
           const scaleX = aiCanvas.width / video.videoWidth;
           const scaleY = aiCanvas.height / video.videoHeight;
           const scale = Math.max(scaleX, scaleY);
@@ -841,9 +1016,7 @@
 
           const centerX = aiCanvas.width / 2;
           const centerY = aiCanvas.height / 2;
-          const aimTolerance = 48; // Radius toleransi crosshair agar mudah mengenai lawan bergerak
-
-          let anyLocked = false;
+          const aimTolerance = 48;
 
           people.forEach(person => {
             const [vx, vy, vw, vh] = person.bbox;
@@ -852,36 +1025,65 @@
             const w = vw * scale;
             const h = vh * scale;
 
-            // Cek apakah titik tengah crosshair masuk ke dalam kotak tubuh manusia
-            const isInsideTarget =
+            const isInsideCrosshair =
               centerX >= (x - aimTolerance) &&
               centerX <= (x + w + aimTolerance) &&
               centerY >= (y - aimTolerance) &&
               centerY <= (y + h + aimTolerance);
 
-            if (isInsideTarget) anyLocked = true;
+            if (isInsideCrosshair) aiPersonAimed = true;
 
-            // Gambar Kotak Target AR di tubuh musuh
-            aiCtx.strokeStyle = isInsideTarget ? '#ef4444' : 'rgba(0, 243, 255, 0.65)';
-            aiCtx.lineWidth = isInsideTarget ? 3 : 2;
+            // Tentukan warna kotak & label berdasarkan pencocokan GPS + Kompas
+            let boxColor = 'rgba(0, 243, 255, 0.65)';
+            let labelText = 'PLAYER DETECTED';
+
+            if (isInsideCrosshair) {
+              if (geoTarget.ally && !geoTarget.enemy) {
+                // Terdeteksi teman satu tim di arah bidikan -> Blokir tembakan
+                boxColor = '#10b981';
+                labelText = `🛡️ TEAMMATE: ${geoTarget.ally.name}`;
+              } else if (geoTarget.enemy) {
+                // Terdeteksi lawan spesifik di arah bidikan
+                boxColor = '#ef4444';
+                labelText = `🎯 LOCKED: ${geoTarget.enemy.name} (${geoTarget.dist}m)`;
+              } else {
+                boxColor = '#ef4444';
+                labelText = '🎯 TARGET LOCKED';
+              }
+            }
+
+            aiCtx.strokeStyle = boxColor;
+            aiCtx.lineWidth = isInsideCrosshair ? 3 : 2;
             aiCtx.strokeRect(x, y, w, h);
 
-            aiCtx.fillStyle = isInsideTarget ? '#ef4444' : '#00f3ff';
+            aiCtx.fillStyle = boxColor;
             aiCtx.font = 'bold 12px Segoe UI';
-            aiCtx.fillText(isInsideTarget ? '🎯 TARGET LOCKED' : 'PLAYER DETECTED', x + 4, Math.max(16, y - 6));
+            aiCtx.fillText(labelText, x + 4, Math.max(16, y - 6));
           });
-
-          isTargetLockedByAI = anyLocked;
-          const crosshair = document.getElementById('crosshair');
-          if (crosshair) {
-            crosshair.classList.toggle('locked', anyLocked);
-          }
-        } catch (e) {
-          isTargetLockedByAI = false;
-        }
+        } catch (e) {}
       }
 
-      // Jalankan frame deteksi berikutnya
+      // Evaluasi status kunci target akhir (AI Tubuh + Verifikasi Lokasi)
+      const crosshair = document.getElementById('crosshair');
+      crosshair.classList.remove('locked-enemy', 'locked-ally');
+
+      if (aiPersonAimed) {
+        if (geoTarget.ally && !geoTarget.enemy) {
+          // Sedang membidik teman sendiri -> Kunci tembakan (Friendly Fire Off)
+          lockedAllyPlayer = geoTarget.ally;
+          lockedEnemyPlayer = null;
+          crosshair.classList.add('locked-ally');
+        } else {
+          // Membidik lawan (pakai ID lawan dari GPS jika tersedia, atau lawan aktif terdekat)
+          lockedAllyPlayer = null;
+          lockedEnemyPlayer = geoTarget.enemy || { id: null };
+          crosshair.classList.add('locked-enemy');
+        }
+      } else {
+        lockedAllyPlayer = null;
+        lockedEnemyPlayer = null;
+      }
+
       setTimeout(() => requestAnimationFrame(runAIDetectionLoop), 80);
     }
 
@@ -911,9 +1113,10 @@
         Object.values(roomState.players).filter(p => p.role === 'PLAYER').forEach(p => {
           const color = p.team === 'RED' ? '#ef4444' : '#3b82f6';
           const statusLabel = p.hp <= 0 ? '💀 GUGUR' : `HP: ${p.hp}%`;
+          const locLabel = p.coords ? '📍GPS OK' : 'No GPS';
           board.innerHTML += `
             <div class="spec-card" style="border-left: 4px solid ${color}; opacity: ${p.hp <= 0 ? 0.5 : 1};">
-              <span><b>${p.name}</b> (${p.team})</span>
+              <span><b>${p.name}</b> (${p.team}) <small style="color:#94a3b8;">[${locLabel}]</small></span>
               <span>${statusLabel} | Skor: ${p.score}</span>
             </div>`;
         });
@@ -957,7 +1160,7 @@
 
     // ================= EFEK SUARA & GETAR =================
     function playHitConfirmSound() {
-      unlockAudio();
+      initSensorsAndAudio();
       if (!sharedAudioCtx) return;
       const now = sharedAudioCtx.currentTime;
       const osc = sharedAudioCtx.createOscillator();
@@ -974,7 +1177,7 @@
     }
 
     function playDamageTakenSound(isEliminated) {
-      unlockAudio();
+      initSensorsAndAudio();
       if (!sharedAudioCtx) return;
       const now = sharedAudioCtx.currentTime;
       const osc = sharedAudioCtx.createOscillator();
@@ -999,7 +1202,6 @@
       addFeed(`⚡ ${data.shooterName} menembak ${data.victimName}${elimTag}`);
       updateGameStats();
 
-      // Jika KITA yang berhasil menembak lawan -> tampilkan Hit Marker X merah + suara ding
       if (data.shooterId === myId) {
         playHitConfirmSound();
         const hm = document.getElementById('hit-marker');
@@ -1007,7 +1209,6 @@
         setTimeout(() => hm.style.opacity = 0, 180);
       }
 
-      // Jika KITA yang tertembak -> bunyi peringatan + getar + layar merah
       if (data.victimId === myId) {
         const isEliminated = data.victimHp <= 0;
         playDamageTakenSound(isEliminated);
@@ -1048,7 +1249,7 @@
         label.innerText = `ENERGI: ${energy}%`;
         label.style.color = energy > 30 ? '#00f3ff' : '#f59e0b';
         pistolImg.classList.remove('disabled');
-        hint.innerText = 'ARAHKAN KE MUSUH & TAP PISTOL';
+        hint.innerText = 'BIDIK LAWAN & TAP PISTOL';
       }
     }
 
@@ -1082,7 +1283,7 @@
       }, 1000);
     }
 
-    // ================= LASER PRESISI & DETEKSI TEMBAKAN =================
+    // ================= LASER PRESISI & TEMBAK =================
     function fireLaserBeamVisual() {
       const svg = document.getElementById('laser-svg');
       const outer = document.getElementById('laser-outer');
@@ -1110,7 +1311,7 @@
     }
 
     function playLaserSound() {
-      unlockAudio();
+      initSensorsAndAudio();
       if (!sharedAudioCtx) return;
 
       const now = sharedAudioCtx.currentTime;
@@ -1125,22 +1326,6 @@
       gain.connect(sharedAudioCtx.destination);
       osc.start(now);
       osc.stop(now + 0.14);
-    }
-
-    function checkColorFallbackHit(enemyTeam) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const centerData = ctx.getImageData(22, 22, 20, 20).data;
-
-      let matchedPixels = 0;
-      for (let i = 0; i < centerData.length; i += 4) {
-        const r = centerData[i];
-        const g = centerData[i + 1];
-        const b = centerData[i + 2];
-
-        if (enemyTeam === 'RED' && r > 110 && r > g * 1.25 && r > b * 1.25) matchedPixels++;
-        if (enemyTeam === 'BLUE' && b > 105 && b > r * 1.2 && b > g * 1.05) matchedPixels++;
-      }
-      return matchedPixels >= 12;
     }
 
     function shoot(e) {
@@ -1162,18 +1347,22 @@
       pistolImg.classList.add('recoil');
       setTimeout(() => pistolImg.classList.remove('recoil'), 90);
 
-      const enemyTeam = me.team === 'RED' ? 'BLUE' : 'RED';
+      // Jika bidikan mengarah ke teman satu tim, batalkan hit (Friendly Fire Off)
+      if (lockedAllyPlayer && !lockedEnemyPlayer) {
+        addFeed(`🛡️ Tembakan ditahan! Itu temanmu (${lockedAllyPlayer.name})`);
+        return;
+      }
 
-      // Prioritas 1: AI Deteksi Tubuh Manusia (Target Locked)
-      // Prioritas 2: Cadangan Sensor Warna Baju jika AI belum siap
-      const isHit = isTargetLockedByAI || (!cocoModel && checkColorFallbackHit(enemyTeam));
+      // Jika bidikan mengunci tubuh pemain lawan
+      if (lockedEnemyPlayer) {
+        const enemyTeam = me.team === 'RED' ? 'BLUE' : 'RED';
+        const victimId = lockedEnemyPlayer.id || null;
 
-      if (isHit) {
         if (navigator.vibrate) navigator.vibrate(50);
         if (isHost) {
-          processHitOnHost(myId, enemyTeam);
+          processHitOnHost(myId, enemyTeam, victimId);
         } else if (hostConn && hostConn.open) {
-          hostConn.send({ type: 'HIT_DETECTED', targetTeam: enemyTeam });
+          hostConn.send({ type: 'HIT_DETECTED', targetTeam: enemyTeam, victimId });
         }
       }
     }
